@@ -13,7 +13,7 @@ No accounts, no server, no analytics, no network calls.
 - **Reminders strip** — always-visible rules such as “No sugar”, “Drink water”, “No fried food”; checkable and reset daily
 - **Multiple links per item** — each with an optional label; the first opens when you click the item title
 - **Descriptions** — multi-line notes shown in the area drawer
-- **Fully editable** — add, edit and delete items; rename areas, change icons, colours and behaviour
+- **Fully editable** — add and remove areas; add, edit and delete items; rename areas, change icons, colours and behaviour
 - **Local-first** — everything is stored in `localStorage`; export/import a JSON backup from Settings
 
 ## Run

@@ -461,8 +461,8 @@ function renderGrid() {
   grid.dataset.count = String(Math.min(db.categories.length, 3));
   if (!db.categories.length) {
     const box = el("div", "empty-grid");
-    box.appendChild(el("div", null, "No areas yet. Add one to get started."));
-    const b = el("button", "btn primary", "Add a category");
+    box.appendChild(el("div", null, "No areas yet. Create your first one."));
+    const b = el("button", "btn primary", "Add an area");
     b.type = "button";
     b.addEventListener("click", () => openCategoryModal(null));
     box.appendChild(b);
@@ -732,6 +732,22 @@ function deleteItem(cat, item) {
   save();
   renderAll();
   toast("Deleted");
+}
+
+function deleteCategory(cat) {
+  if (!cat) return;
+  const n = cat.items.length;
+  const extra = n ? " and its " + n + " item" + (n > 1 ? "s" : "") : "";
+  if (!confirm('Delete the "' + cat.name + '" area' + extra + "?")) return;
+  db.categories = db.categories.filter(c => c.id !== cat.id);
+  if (openCatId === cat.id) {
+    lastFocus = null;
+    closeDrawer();
+  }
+  save();
+  closeModal();
+  renderAll();
+  toast("Area deleted");
 }
 
 /* =========================================================
@@ -1080,17 +1096,9 @@ function openCategoryModal(catId) {
   form.appendChild(modeWrap);
 
   const foot = el("div", "m-foot");
-  if (editing && db.categories.length > 1) {
+  if (editing) {
     const del = btn("Delete", "danger sm");
-    del.addEventListener("click", () => {
-      if (!confirm('Delete the "' + editing.name + '" area and all its items?')) return;
-      db.categories = db.categories.filter(c => c.id !== editing.id);
-      if (openCatId === editing.id) closeDrawer();
-      save();
-      closeModal();
-      renderAll();
-      toast("Area deleted");
-    });
+    del.addEventListener("click", () => deleteCategory(editing));
     foot.appendChild(del);
   }
   foot.appendChild(el("div", "spacer"));
@@ -1115,6 +1123,7 @@ function openCategoryModal(catId) {
       return;
     }
     const sub = fSub.input.value.trim();
+    let newId = null;
     if (editing) {
       const prevMode = editing.mode;
       Object.assign(editing, { name, sub, icon: iconName, color: colorName, mode });
@@ -1130,14 +1139,24 @@ function openCategoryModal(catId) {
         });
       }
     } else {
+      newId = "c" + uid();
       db.categories.push({
-        id: "c" + uid(), name, sub, icon: iconName, color: colorName, mode, items: []
+        id: newId, name, sub, icon: iconName, color: colorName, mode, items: []
       });
     }
     save();
     closeModal();
     renderAll();
     toast(editing ? "Saved" : "Area created");
+    if (newId) {
+      setTimeout(() => {
+        const card = document.querySelector('.card[data-cat="' + esc(newId) + '"]');
+        if (!card) return;
+        card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        card.classList.add("flash");
+        setTimeout(() => card.classList.remove("flash"), 1500);
+      }, 90);
+    }
   });
 
   openModal(form, COLORS[colorName], false);
@@ -1264,6 +1283,12 @@ function openSettings() {
     edit.setAttribute("aria-label", "Edit " + cat.name);
     edit.addEventListener("click", () => openCategoryModal(cat.id));
     r.appendChild(edit);
+    const del = el("button", "mini-btn danger");
+    del.type = "button";
+    del.innerHTML = icon("trash", 13);
+    del.setAttribute("aria-label", "Delete " + cat.name);
+    del.addEventListener("click", () => deleteCategory(cat));
+    r.appendChild(del);
     rows.appendChild(r);
   });
   catBlock.appendChild(rows);
@@ -1454,6 +1479,8 @@ $("#dAdd .bi").innerHTML = icon("plus", 15);
 $("#dClose").addEventListener("click", closeDrawer);
 $("#dAdd").addEventListener("click", () => { if (openCatId) openItemModal(openCatId); });
 $("#dCatEdit").addEventListener("click", () => { if (openCatId) openCategoryModal(openCatId); });
+$("#dDelete").addEventListener("click", () => { const cat = currentCat(); if (cat) deleteCategory(cat); });
+$("#addArea").addEventListener("click", () => openCategoryModal(null));
 $("#dReset").addEventListener("click", () => {
   const cat = currentCat();
   if (!cat) return;

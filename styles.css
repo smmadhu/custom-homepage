@@ -45,7 +45,15 @@ h1 .who{color:var(--mut);font-weight:500}
 }
 .intent input:focus{border-bottom-color:var(--line2)}
 .intent input::placeholder{color:#6a6862;font-style:italic}
-.stats{display:flex;gap:8px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.stats-row{display:flex;gap:8px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.add-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:100px;
+  border:1px dashed #3a4049;background:transparent;color:#8b909a;
+  font-family:var(--mono);font-size:10.5px;cursor:pointer;transition:.15s;
+}
+.add-chip:hover{color:var(--txt);border-color:#4a515c;background:rgba(255,255,255,.035)}
+.add-chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .stat{
   font-family:var(--mono);font-size:10.5px;color:var(--mut);display:flex;align-items:center;gap:8px;
   background:rgba(255,255,255,.028);border:1px solid var(--line);padding:5px 10px;border-radius:100px;
@@ -119,6 +127,8 @@ h1 .who{color:var(--mut);font-weight:500}
 .card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--acc),transparent);opacity:.35;transition:opacity .2s}
 .card:hover{transform:translateY(-2px);border-color:var(--line2);background:linear-gradient(165deg,rgba(255,255,255,.06),rgba(255,255,255,.018))}
 .card:hover::before{opacity:.8}
+.card.flash{animation:flash 1.4s ease}
+@keyframes flash{0%,40%{background:var(--accSoft)}100%{background:rgba(255,255,255,.012)}}
 .card:focus-within{border-color:var(--line2)}
 .card-top{display:flex;align-items:center;gap:11px}
 .cat-ico{

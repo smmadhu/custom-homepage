@@ -17,7 +17,13 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h3l9-9-3-3-9 9v3Z"/><path d="m14 5 3 3"/></svg>
         <input id="intention" type="text" maxlength="160" placeholder="Set an intention for today…" aria-label="Intention for today" />
       </label>
-      <div class="stats" id="stats"></div>
+      <div class="stats-row">
+        <div class="stats" id="stats"></div>
+        <button class="add-chip" id="addArea" type="button">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add area
+        </button>
+      </div>
     </div>
     <div class="right">
       <div class="tools">
@@ -63,8 +69,11 @@
       <h2 id="dTitle">Category</h2>
       <p id="dSub"></p>
     </div>
-    <button class="icon-btn" id="dCatEdit" aria-label="Edit category" title="Edit category">
+    <button class="icon-btn" id="dCatEdit" aria-label="Edit area" title="Edit area">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 6.5 3 3"/></svg>
+    </button>
+    <button class="icon-btn" id="dDelete" aria-label="Delete area" title="Delete area">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>
     </button>
     <button class="icon-btn" id="dClose" aria-label="Close panel" title="Close">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
