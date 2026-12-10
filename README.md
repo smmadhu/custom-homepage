@@ -4,6 +4,8 @@ A calm start page for your browser. Most new-tab pages open straight into a feed
 
 **Workout · Learn · Build · Tasks · Meditate · Diet**, plus a small security news rail on the side.
 
+![Today start page: daily areas, reminders and the security news rail](docs/screenshot.png)
+
 No accounts, no server, no analytics and no build step. The only network call is the security headlines rail. Everything else stays in your browser.
 
 ## Why?
