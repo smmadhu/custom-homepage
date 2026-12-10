@@ -1514,6 +1514,222 @@ function tick() {
   }
 }
 
+/* =========================================================
+   security feed — BleepingComputer, last 3 days
+   ========================================================= */
+const FEED = {
+  url: "https://www.bleepingcomputer.com/feed/",
+  site: "https://www.bleepingcomputer.com/",
+  key: "today.feed.v1",
+  maxAge: 3 * 24 * 60 * 60 * 1000,   // show only the last 3 days
+  refreshAfter: 60 * 60 * 1000,      // at most once an hour
+  count: 100,                        // posts to request from the proxy
+  limit: 80                          // hard cap after the 3-day filter
+};
+
+const feedEls = {
+  list: $("#newsList"),
+  status: $("#newsStatus"),
+  meta: $("#newsMeta"),
+  refresh: $("#newsRefresh")
+};
+let feedBusy = false;
+
+function readFeedCache() {
+  try {
+    const d = JSON.parse(localStorage.getItem(FEED.key) || "null");
+    return d && Array.isArray(d.items) ? d : null;
+  } catch (e) { return null; }
+}
+function writeFeedCache(data) {
+  try { localStorage.setItem(FEED.key, JSON.stringify(data)); } catch (e) {}
+}
+
+function stripHtml(s) {
+  if (!s) return "";
+  const d = new DOMParser().parseFromString(String(s), "text/html");
+  return (d.body.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function parseWhen(v) {
+  if (!v) return null;
+  let s = String(v).trim();
+  // rss2json renders RFC-822 dates as "YYYY-MM-DD HH:mm:ss" in UTC, with no zone.
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) s = s.replace(" ", "T") + "Z";
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function normItems(raw) {
+  const seen = new Set();
+  const out = [];
+  for (const it of raw) {
+    const url = String(it.url || it.link || "").trim();
+    const title = stripHtml(it.title || "");
+    const when = parseWhen(it.publishedAt || it.pubDate || it.published || it.updated);
+    // Trust only web links from the feed: never javascript:, file:, data:, etc.
+    if (!/^https?:\/\//i.test(url) || !title || !when || seen.has(url)) continue;
+    seen.add(url);
+    out.push({
+      title,
+      url,
+      at: when.getTime(),
+      tag: String(it.tag || "").trim().slice(0, 24)
+    });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 120);
+}
+
+function parseRss2Json(json) {
+  if (!json || json.status !== "ok" || !Array.isArray(json.items)) return [];
+  return normItems(json.items.map(i => ({ ...i, tag: (i.categories && i.categories[0]) || "" })));
+}
+
+function parseXml(xml) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const nodes = Array.from(doc.getElementsByTagName("*"))
+    .filter(n => n.localName === "item" || n.localName === "entry");
+  const pick = (n, name) => {
+    const c = Array.from(n.children).find(x => x.localName === name);
+    return c ? c.textContent : "";
+  };
+  const linkOf = n => {
+    const c = Array.from(n.children).find(x => x.localName === "link");
+    return c ? (c.getAttribute("href") || c.textContent) : "";
+  };
+  return normItems(nodes.map(n => ({
+    title: pick(n, "title"),
+    link: linkOf(n),
+    pubDate: pick(n, "pubDate") || pick(n, "published") || pick(n, "updated"),
+    tag: pick(n, "category")
+  })));
+}
+
+async function fetchWithTimeout(url, as) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return as === "json" ? r.json() : r.text();
+  } finally { clearTimeout(timer); }
+}
+
+// Cross-origin: the browser can't read the feed directly, so a public read-only
+// proxy normalises it to JSON (fallback: a raw-text proxy parsed locally).
+async function fetchFeed() {
+  const u = encodeURIComponent(FEED.url);
+  const attempts = [
+    () => fetchWithTimeout("https://api.rss2json.com/v1/api.json?rss_url=" + u + "&count=" + FEED.count, "json").then(parseRss2Json),
+    () => fetchWithTimeout("https://api.allorigins.win/raw?url=" + u, "text").then(parseXml)
+  ];
+  for (const attempt of attempts) {
+    try {
+      const items = await attempt();
+      if (items.length) return items;
+    } catch (e) { /* try the next source */ }
+  }
+  throw new Error("feed unavailable");
+}
+
+function ago(ts) {
+  const diff = Math.max(0, Date.now() - ts);
+  if (diff < 60 * 1000) return "just now";
+  const m = Math.floor(diff / 60000);
+  if (m < 60) return m + "m ago";
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + "h ago";
+  return Math.floor(h / 24) + "d ago";
+}
+
+function renderFeed(cache, state) {
+  const list = feedEls.list;
+  if (!list) return;
+  list.innerHTML = "";
+
+  const items = cache
+    ? cache.items.filter(i => Date.now() - i.at <= FEED.maxAge).slice(0, FEED.limit)
+    : [];
+
+  if (!items.length) {
+    const empty = el("div", "news-empty");
+    empty.textContent = !cache
+      ? (state === "error" ? "Couldn't load the feed." : "Loading headlines…")
+      : "Nothing in the last 3 days.";
+    list.appendChild(empty);
+    if (!cache && state === "error") {
+      const a = el("a", "news-item");
+      a.href = FEED.site;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.appendChild(el("span", "news-item-title", "Open BleepingComputer →"));
+      list.appendChild(a);
+    }
+  } else {
+    items.forEach(it => {
+      const a = el("a", "news-item");
+      a.href = it.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.appendChild(el("span", "news-item-title", it.title));
+      const meta = el("span", "news-item-meta");
+      meta.appendChild(el("span", "news-time", ago(it.at)));
+      if (it.tag) meta.appendChild(el("span", "news-tag", it.tag));
+      a.appendChild(meta);
+      list.appendChild(a);
+    });
+  }
+
+  if (feedEls.status) {
+    feedEls.status.textContent = state === "loading" ? "updating" : "";
+    feedEls.status.classList.toggle("on", state === "loading");
+  }
+  if (feedEls.meta) {
+    feedEls.meta.textContent = !cache ? "—"
+      : state === "error" ? "offline · " + ago(cache.at)
+      : "updated " + ago(cache.at);
+  }
+  if (feedEls.refresh) {
+    feedEls.refresh.disabled = feedBusy;
+    feedEls.refresh.classList.toggle("spin", state === "loading");
+  }
+}
+
+async function loadFeed(force) {
+  if (feedBusy) return;
+  const cache = readFeedCache();
+  renderFeed(cache, "idle");
+
+  const stale = !cache || Date.now() - cache.at > FEED.refreshAfter;
+  if (!stale && !force) return;
+
+  feedBusy = true;
+  if (feedEls.refresh) feedEls.refresh.disabled = true;
+  renderFeed(cache, "loading");
+  try {
+    const items = await fetchFeed();
+    const fresh = { at: Date.now(), items };
+    writeFeedCache(fresh);
+    renderFeed(fresh, "idle");
+  } catch (e) {
+    renderFeed(cache, "error");
+  } finally {
+    feedBusy = false;
+    if (feedEls.refresh) feedEls.refresh.disabled = false;
+  }
+}
+
+if (feedEls.refresh) feedEls.refresh.addEventListener("click", () => loadFeed(true));
+
+// No timer: check freshness only when the page is loaded or brought back to front.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  const cache = readFeedCache();
+  if (!cache || Date.now() - cache.at > FEED.refreshAfter) loadFeed(false);
+});
+
+loadFeed(false);
+
 /* first paint */
 renderAll();
 tick();
